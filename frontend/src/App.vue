@@ -42,10 +42,10 @@
         <span class="summary-dot quality-good"></span>
         <div class="summary-content">
           <span class="summary-label">质量正常</span>
-          <span class="summary-value text-green-400">{{ store.goodQualityCount }}</span>
+          <span class="summary-value text-green-400">{{ store.goodQualityCount ?? 0 }}</span>
         </div>
         <div class="summary-percent">
-          {{ store.totalVariableNodes > 0 ? ((store.goodQualityCount / store.totalVariableNodes) * 100).toFixed(1) : 0 }}%
+          {{ (store.totalVariableNodes ?? 0) > 0 ? (((store.goodQualityCount ?? 0) / (store.totalVariableNodes ?? 1)) * 100).toFixed(1) : 0 }}%
         </div>
       </div>
       <div class="quality-summary-divider"></div>
@@ -53,21 +53,21 @@
         <span class="summary-dot quality-uncertain"></span>
         <div class="summary-content">
           <span class="summary-label">质量不确定</span>
-          <span class="summary-value text-yellow-400">{{ store.uncertainQualityCount }}</span>
+          <span class="summary-value text-yellow-400">{{ store.uncertainQualityCount ?? 0 }}</span>
         </div>
         <div class="summary-percent">
-          {{ store.totalVariableNodes > 0 ? ((store.uncertainQualityCount / store.totalVariableNodes) * 100).toFixed(1) : 0 }}%
+          {{ (store.totalVariableNodes ?? 0) > 0 ? (((store.uncertainQualityCount ?? 0) / (store.totalVariableNodes ?? 1)) * 100).toFixed(1) : 0 }}%
         </div>
       </div>
       <div class="quality-summary-divider"></div>
-      <div class="quality-summary-item quality-bad-item" :class="{ 'has-bad': store.badQualityCount > 0 }">
+      <div class="quality-summary-item quality-bad-item" :class="{ 'has-bad': (store.badQualityCount ?? 0) > 0 }">
         <span class="summary-dot quality-bad"></span>
         <div class="summary-content">
           <span class="summary-label">质量异常</span>
-          <span class="summary-value text-red-400">{{ store.badQualityCount }}</span>
+          <span class="summary-value text-red-400">{{ store.badQualityCount ?? 0 }}</span>
         </div>
         <div class="summary-percent">
-          {{ store.totalVariableNodes > 0 ? ((store.badQualityCount / store.totalVariableNodes) * 100).toFixed(1) : 0 }}%
+          {{ (store.totalVariableNodes ?? 0) > 0 ? (((store.badQualityCount ?? 0) / (store.totalVariableNodes ?? 1)) * 100).toFixed(1) : 0 }}%
         </div>
       </div>
       <div class="quality-summary-divider"></div>
@@ -174,6 +174,17 @@ import type { AlarmEvent } from './types'
 const store = useOpcuaStore()
 const updateTimer = ref<number | null>(null)
 
+function startSimulation() {
+  if (updateTimer.value) return
+  updateTimer.value = window.setInterval(() => {
+    store.simulateDataUpdate()
+  }, 1000)
+}
+
+// 立即连接并初始化，确保首屏有数据
+store.connect()
+startSimulation()
+
 const criticalCount = computed(() =>
   store.alarms.filter((a: AlarmEvent) => a.severity === 'Critical' && !a.acknowledged).length
 )
@@ -191,12 +202,6 @@ function toggleConnection() {
     startSimulation()
     ElMessage.success('已连接 OPC-UA 服务器')
   }
-}
-
-function startSimulation() {
-  updateTimer.value = window.setInterval(() => {
-    store.simulateDataUpdate()
-  }, 1000)
 }
 
 function getSeverityType(severity: AlarmEvent['severity']) {
@@ -224,13 +229,13 @@ function formatTime(timestamp: number): string {
 }
 
 onMounted(() => {
-  store.connect()
-  startSimulation()
+  // 已在 setup 中初始化，此处无需重复调用
 })
 
 onUnmounted(() => {
   if (updateTimer.value) {
     clearInterval(updateTimer.value)
+    updateTimer.value = null
   }
 })
 </script>

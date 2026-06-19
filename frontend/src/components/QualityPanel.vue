@@ -21,22 +21,22 @@
     <div v-else class="quality-abnormal-content">
       <div class="quality-group">
         <div
-          v-for="quality in ['Bad', 'Uncertain']"
+          v-for="quality in ['Bad', 'Uncertain'] as const"
           :key="quality"
           class="quality-group-item"
-          v-show="store.nodesByQuality[quality].length > 0"
+          v-show="(store.nodesByQuality[quality]?.length ?? 0) > 0"
         >
           <div class="quality-group-header" :class="`quality-${quality.toLowerCase()}`">
             <span class="quality-group-dot"></span>
             <span class="quality-group-title">{{ getQualityLabel(quality) }}</span>
             <el-tag :type="quality === 'Bad' ? 'danger' : 'warning'" size="small">
-              {{ store.nodesByQuality[quality].length }} 个
+              {{ store.nodesByQuality[quality]?.length ?? 0 }} 个
             </el-tag>
           </div>
 
           <div class="quality-node-list">
             <div
-              v-for="node in store.nodesByQuality[quality]"
+              v-for="node in store.nodesByQuality[quality] ?? []"
               :key="node.id"
               class="quality-node-item"
               :class="`quality-node-${quality.toLowerCase()}`"
@@ -65,11 +65,11 @@
         <div class="summary-row">
           <span class="summary-label">受影响节点占比</span>
           <span class="summary-value text-orange-400">
-            {{ store.totalVariableNodes > 0 ? ((store.abnormalQualityCount / store.totalVariableNodes) * 100).toFixed(1) : 0 }}%
+            {{ (store.totalVariableNodes ?? 0) > 0 ? (((store.abnormalQualityCount ?? 0) / (store.totalVariableNodes ?? 1)) * 100).toFixed(1) : 0 }}%
           </span>
         </div>
         <el-progress
-          :percentage="store.totalVariableNodes > 0 ? Math.round((store.abnormalQualityCount / store.totalVariableNodes) * 100) : 0"
+          :percentage="(store.totalVariableNodes ?? 0) > 0 ? Math.round(((store.abnormalQualityCount ?? 0) / (store.totalVariableNodes ?? 1)) * 100) : 0"
           :stroke-width="6"
           color="#f97316"
           show-text="false"

@@ -12,17 +12,17 @@
       <div class="quality-stat-item quality-good">
         <span class="stat-dot"></span>
         <span class="stat-label">正常</span>
-        <span class="stat-count">{{ store.goodQualityCount }}</span>
+        <span class="stat-count">{{ store.goodQualityCount ?? 0 }}</span>
       </div>
       <div class="quality-stat-item quality-uncertain">
         <span class="stat-dot"></span>
         <span class="stat-label">不确定</span>
-        <span class="stat-count">{{ store.uncertainQualityCount }}</span>
+        <span class="stat-count">{{ store.uncertainQualityCount ?? 0 }}</span>
       </div>
       <div class="quality-stat-item quality-bad">
         <span class="stat-dot"></span>
         <span class="stat-label">异常</span>
-        <span class="stat-count">{{ store.badQualityCount }}</span>
+        <span class="stat-count">{{ store.badQualityCount ?? 0 }}</span>
       </div>
     </div>
 
@@ -178,7 +178,7 @@ function getAbnormalCount(nodeId: string): number {
   return store.getNodeAbnormalCount(nodeId)
 }
 
-function getAggregatedQuality(nodeId: string): 'Good' | 'Bad' | 'Uncertain' | null {
+function getAggregatedQuality(nodeId: string): 'Good' | 'Bad' | 'Uncertain' {
   return store.getNodeAggregatedQuality(nodeId)
 }
 </script>

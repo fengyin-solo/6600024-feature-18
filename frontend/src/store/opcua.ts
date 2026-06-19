@@ -12,6 +12,9 @@ export const useOpcuaStore = defineStore('opcua', () => {
   const isConnected = ref(false)
   const dataHistory = ref<Map<string, Array<{ timestamp: number; value: number }>>>(new Map())
 
+  // 立即初始化节点树，确保首屏有数据
+  initNodeTree()
+
   // 初始化模拟节点树
   function initNodeTree() {
     nodeTree.value = [
@@ -274,7 +277,10 @@ export const useOpcuaStore = defineStore('opcua', () => {
   // 连接模拟
   function connect() {
     isConnected.value = true
-    initNodeTree()
+    // 节点树已在 store 初始化时创建，此处不再重置
+    if (nodeTree.value.length === 0) {
+      initNodeTree()
+    }
   }
 
   // 断开连接
@@ -298,7 +304,7 @@ export const useOpcuaStore = defineStore('opcua', () => {
   const abnormalQualityNodes = computed(() => allVariableNodes.value.filter((n: OPCUANode) => n.quality !== 'Good'))
 
   // 按质量状态分组的节点
-  const nodesByQuality = computed(() => ({
+  const nodesByQuality = computed<Record<'Good' | 'Bad' | 'Uncertain', OPCUANode[]>>(() => ({
     Good: allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Good'),
     Bad: allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Bad'),
     Uncertain: allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Uncertain')
@@ -309,7 +315,7 @@ export const useOpcuaStore = defineStore('opcua', () => {
     const node = findNodeById(nodeId)
     if (!node) return 0
     let count = 0
-    function traverse(n: any) {
+    function traverse(n: OPCUANode) {
       if (n.type === 'Variable' && n.quality !== 'Good') {
         count++
       }
@@ -321,8 +327,8 @@ export const useOpcuaStore = defineStore('opcua', () => {
     return count
   }
 
-  function findNodeById(id: string): any {
-    function search(nodes: any[]): any {
+  function findNodeById(id: string): OPCUANode | null {
+    function search(nodes: OPCUANode[]): OPCUANode | null {
       for (const node of nodes) {
         if (node.id === id) return node
         if (node.children) {
@@ -336,15 +342,15 @@ export const useOpcuaStore = defineStore('opcua', () => {
   }
 
   // 获取节点的质量状态（用于父节点聚合显示）
-  function getNodeAggregatedQuality(nodeId: string): 'Good' | 'Bad' | 'Uncertain' | null {
+  function getNodeAggregatedQuality(nodeId: string): 'Good' | 'Bad' | 'Uncertain' {
     const node = findNodeById(nodeId)
-    if (!node) return null
+    if (!node) return 'Good'
     if (node.type === 'Variable') {
-      return node.quality || null
+      return node.quality || 'Good'
     }
     let hasUncertain = false
     let hasBad = false
-    function traverse(n: any) {
+    function traverse(n: OPCUANode) {
       if (n.type === 'Variable') {
         if (n.quality === 'Bad') hasBad = true
         else if (n.quality === 'Uncertain') hasUncertain = true
