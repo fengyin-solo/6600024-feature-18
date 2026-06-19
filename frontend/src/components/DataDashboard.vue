@@ -5,7 +5,8 @@
       <h3 class="section-title">实时仪表</h3>
       <div class="gauges-grid">
         <!-- 温度仪表 -->
-        <div class="gauge-card">
+        <div class="gauge-card" :class="getGaugeQualityClass('temp_sensor')">
+          <div class="gauge-quality-indicator" :class="getQualityClass('temp_sensor')"></div>
           <div class="gauge-label">温度</div>
           <div class="gauge-value" :class="getTempClass(temperature)">
             {{ temperature.toFixed(1) }}
@@ -23,7 +24,8 @@
         </div>
 
         <!-- 压力表 -->
-        <div class="gauge-card">
+        <div class="gauge-card" :class="getGaugeQualityClass('pressure_transmitter')">
+          <div class="gauge-quality-indicator" :class="getQualityClass('pressure_transmitter')"></div>
           <div class="gauge-label">压力</div>
           <div class="gauge-value" :class="getPressureClass(pressure)">
             {{ pressure.toFixed(2) }}
@@ -41,7 +43,8 @@
         </div>
 
         <!-- 流量计 -->
-        <div class="gauge-card">
+        <div class="gauge-card" :class="getGaugeQualityClass('flow_meter')">
+          <div class="gauge-quality-indicator" :class="getQualityClass('flow_meter')"></div>
           <div class="gauge-label">流量</div>
           <div class="gauge-value text-blue-400">
             {{ flow.toFixed(1) }}
@@ -59,7 +62,8 @@
         </div>
 
         <!-- 阀门开度 -->
-        <div class="gauge-card">
+        <div class="gauge-card" :class="getGaugeQualityClass('valve_position')">
+          <div class="gauge-quality-indicator" :class="getQualityClass('valve_position')"></div>
           <div class="gauge-label">阀门开度</div>
           <div class="gauge-value text-purple-400">
             {{ valvePosition.toFixed(0) }}
@@ -77,7 +81,8 @@
         </div>
 
         <!-- 电机转速 -->
-        <div class="gauge-card">
+        <div class="gauge-card" :class="getGaugeQualityClass('motor_speed')">
+          <div class="gauge-quality-indicator" :class="getQualityClass('motor_speed')"></div>
           <div class="gauge-label">电机转速</div>
           <div class="gauge-value" :class="getSpeedClass(motorSpeed)">
             {{ motorSpeed }}
@@ -95,7 +100,8 @@
         </div>
 
         <!-- 泵状态 -->
-        <div class="gauge-card">
+        <div class="gauge-card" :class="getGaugeQualityClass('pump_status')">
+          <div class="gauge-quality-indicator" :class="getQualityClass('pump_status')"></div>
           <div class="gauge-label">泵运行状态</div>
           <div class="gauge-value" :class="pumpStatus ? 'text-green-400' : 'text-red-400'">
             {{ pumpStatus ? '运行中' : '已停止' }}
@@ -177,6 +183,13 @@ function getQualityClass(nodeId: string): string {
   return quality === 'Good' ? 'quality-good' : quality === 'Bad' ? 'quality-bad' : 'quality-uncertain'
 }
 
+function getGaugeQualityClass(nodeId: string): string {
+  const quality = getNodeQuality(nodeId)
+  if (quality === 'Bad') return 'gauge-quality-bad'
+  if (quality === 'Uncertain') return 'gauge-quality-uncertain'
+  return ''
+}
+
 // 实时数值
 const temperature = computed(() => getNodeValue('temp_sensor') as number || 25)
 const pressure = computed(() => getNodeValue('pressure_transmitter') as number || 3.5)
@@ -225,7 +238,7 @@ function getSpeedColor(val: number) {
 // 构建趋势图
 function buildChartOption(title: string, nodeId: string, color: string, unit: string) {
   const history = store.dataHistory.get(nodeId) || []
-  const data = history.map(h => [h.timestamp, h.value])
+  const data = history.map((h: { timestamp: number; value: number }) => [h.timestamp, h.value])
 
   return {
     title: { text: title, textStyle: { color: '#e0e0e0', fontSize: 14 }, left: 'center' },
@@ -291,6 +304,59 @@ const flowChartOption = computed(() => buildChartOption('流量趋势', 'flow_me
   display: flex;
   flex-direction: column;
   gap: 8px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.gauge-quality-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.gauge-quality-indicator.quality-good {
+  background: linear-gradient(to bottom, #67c23a, #4a9e2a);
+}
+
+.gauge-quality-indicator.quality-bad {
+  background: linear-gradient(to bottom, #f56c6c, #d44747);
+}
+
+.gauge-quality-indicator.quality-uncertain {
+  background: linear-gradient(to bottom, #e6a23c, #c78a2e);
+}
+
+.gauge-quality-bad {
+  border-color: rgba(245, 108, 108, 0.5);
+  background: rgba(245, 108, 108, 0.05);
+  animation: gauge-pulse-bad 2s infinite;
+}
+
+.gauge-quality-bad .gauge-quality-indicator {
+  opacity: 1;
+}
+
+.gauge-quality-uncertain {
+  border-color: rgba(230, 162, 60, 0.5);
+  background: rgba(230, 162, 60, 0.05);
+}
+
+.gauge-quality-uncertain .gauge-quality-indicator {
+  opacity: 1;
+}
+
+@keyframes gauge-pulse-bad {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 108, 108, 0);
+  }
+  50% {
+    box-shadow: 0 0 12px 2px rgba(245, 108, 108, 0.2);
+  }
 }
 
 .gauge-label {

@@ -140,10 +140,18 @@ export const useOpcuaStore = defineStore('opcua', () => {
         newValue = currentValue
       }
 
+      const rand = Math.random()
+      let quality: 'Good' | 'Bad' | 'Uncertain' = 'Good'
+      if (rand > 0.98) {
+        quality = 'Bad'
+      } else if (rand > 0.94) {
+        quality = 'Uncertain'
+      }
+
       const dataValue: DataValue = {
         nodeId: node.nodeId,
         value: newValue,
-        quality: Math.random() > 0.98 ? 'Uncertain' : 'Good',
+        quality,
         timestamp: Date.now(),
         sourceTimestamp: Date.now(),
         serverTimestamp: Date.now()
@@ -275,8 +283,81 @@ export const useOpcuaStore = defineStore('opcua', () => {
   }
 
   // 计算属性
-  const activeAlarmsCount = computed(() => alarms.value.filter(a => !a.acknowledged).length)
-  const criticalAlarmsCount = computed(() => alarms.value.filter(a => a.severity === 'Critical' && !a.acknowledged).length)
+  const activeAlarmsCount = computed(() => alarms.value.filter((a: AlarmEvent) => !a.acknowledged).length)
+  const criticalAlarmsCount = computed(() => alarms.value.filter((a: AlarmEvent) => a.severity === 'Critical' && !a.acknowledged).length)
+
+  // 质量统计计算属性
+  const allVariableNodes = computed(() => getAllVariableNodes())
+  const goodQualityCount = computed(() => allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Good').length)
+  const badQualityCount = computed(() => allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Bad').length)
+  const uncertainQualityCount = computed(() => allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Uncertain').length)
+  const totalVariableNodes = computed(() => allVariableNodes.value.length)
+  const abnormalQualityCount = computed(() => badQualityCount.value + uncertainQualityCount.value)
+
+  // 质量异常节点列表
+  const abnormalQualityNodes = computed(() => allVariableNodes.value.filter((n: OPCUANode) => n.quality !== 'Good'))
+
+  // 按质量状态分组的节点
+  const nodesByQuality = computed(() => ({
+    Good: allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Good'),
+    Bad: allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Bad'),
+    Uncertain: allVariableNodes.value.filter((n: OPCUANode) => n.quality === 'Uncertain')
+  }))
+
+  // 获取节点及其子节点的质量异常统计（用于父节点显示）
+  function getNodeAbnormalCount(nodeId: string): number {
+    const node = findNodeById(nodeId)
+    if (!node) return 0
+    let count = 0
+    function traverse(n: any) {
+      if (n.type === 'Variable' && n.quality !== 'Good') {
+        count++
+      }
+      if (n.children) {
+        n.children.forEach(traverse)
+      }
+    }
+    traverse(node)
+    return count
+  }
+
+  function findNodeById(id: string): any {
+    function search(nodes: any[]): any {
+      for (const node of nodes) {
+        if (node.id === id) return node
+        if (node.children) {
+          const found = search(node.children)
+          if (found) return found
+        }
+      }
+      return null
+    }
+    return search(nodeTree.value)
+  }
+
+  // 获取节点的质量状态（用于父节点聚合显示）
+  function getNodeAggregatedQuality(nodeId: string): 'Good' | 'Bad' | 'Uncertain' | null {
+    const node = findNodeById(nodeId)
+    if (!node) return null
+    if (node.type === 'Variable') {
+      return node.quality || null
+    }
+    let hasUncertain = false
+    let hasBad = false
+    function traverse(n: any) {
+      if (n.type === 'Variable') {
+        if (n.quality === 'Bad') hasBad = true
+        else if (n.quality === 'Uncertain') hasUncertain = true
+      }
+      if (n.children) {
+        n.children.forEach(traverse)
+      }
+    }
+    traverse(node)
+    if (hasBad) return 'Bad'
+    if (hasUncertain) return 'Uncertain'
+    return 'Good'
+  }
 
   return {
     // 状态
@@ -298,8 +379,18 @@ export const useOpcuaStore = defineStore('opcua', () => {
     connect,
     disconnect,
     getAllVariableNodes,
+    getNodeAbnormalCount,
+    getNodeAggregatedQuality,
     // 计算属性
     activeAlarmsCount,
-    criticalAlarmsCount
+    criticalAlarmsCount,
+    allVariableNodes,
+    goodQualityCount,
+    badQualityCount,
+    uncertainQualityCount,
+    totalVariableNodes,
+    abnormalQualityCount,
+    abnormalQualityNodes,
+    nodesByQuality
   }
 })

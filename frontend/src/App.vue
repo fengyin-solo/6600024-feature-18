@@ -28,6 +28,58 @@
       </div>
     </header>
 
+    <!-- 质量统计面板 -->
+    <div v-if="store.isConnected" class="quality-summary-bar">
+      <div class="quality-summary-item">
+        <el-icon class="summary-icon text-cyan-400"><DataAnalysis /></el-icon>
+        <div class="summary-content">
+          <span class="summary-label">监控节点总数</span>
+          <span class="summary-value text-cyan-400">{{ store.totalVariableNodes }}</span>
+        </div>
+      </div>
+      <div class="quality-summary-divider"></div>
+      <div class="quality-summary-item">
+        <span class="summary-dot quality-good"></span>
+        <div class="summary-content">
+          <span class="summary-label">质量正常</span>
+          <span class="summary-value text-green-400">{{ store.goodQualityCount }}</span>
+        </div>
+        <div class="summary-percent">
+          {{ store.totalVariableNodes > 0 ? ((store.goodQualityCount / store.totalVariableNodes) * 100).toFixed(1) : 0 }}%
+        </div>
+      </div>
+      <div class="quality-summary-divider"></div>
+      <div class="quality-summary-item">
+        <span class="summary-dot quality-uncertain"></span>
+        <div class="summary-content">
+          <span class="summary-label">质量不确定</span>
+          <span class="summary-value text-yellow-400">{{ store.uncertainQualityCount }}</span>
+        </div>
+        <div class="summary-percent">
+          {{ store.totalVariableNodes > 0 ? ((store.uncertainQualityCount / store.totalVariableNodes) * 100).toFixed(1) : 0 }}%
+        </div>
+      </div>
+      <div class="quality-summary-divider"></div>
+      <div class="quality-summary-item quality-bad-item" :class="{ 'has-bad': store.badQualityCount > 0 }">
+        <span class="summary-dot quality-bad"></span>
+        <div class="summary-content">
+          <span class="summary-label">质量异常</span>
+          <span class="summary-value text-red-400">{{ store.badQualityCount }}</span>
+        </div>
+        <div class="summary-percent">
+          {{ store.totalVariableNodes > 0 ? ((store.badQualityCount / store.totalVariableNodes) * 100).toFixed(1) : 0 }}%
+        </div>
+      </div>
+      <div class="quality-summary-divider"></div>
+      <div class="quality-summary-item quality-affected">
+        <el-icon class="summary-icon text-orange-400"><Warning /></el-icon>
+        <div class="summary-content">
+          <span class="summary-label">受影响节点</span>
+          <span class="summary-value text-orange-400">{{ store.abnormalQualityCount }}</span>
+        </div>
+      </div>
+    </div>
+
     <!-- 主内容区域 -->
     <div class="app-main">
       <!-- 左侧面板: 节点树 -->
@@ -40,8 +92,14 @@
         <DataDashboard />
       </main>
 
-      <!-- 右侧面板: 报警列表 -->
+      <!-- 右侧面板: 质量异常 + 报警列表 -->
       <aside class="right-panel">
+        <!-- 质量异常聚合面板 -->
+        <QualityPanel />
+
+        <div class="panel-divider"></div>
+
+        <!-- 报警事件面板 -->
         <div class="alarm-panel">
           <div class="alarm-header">
             <h3 class="text-lg font-bold text-yellow-400">报警事件</h3>
@@ -105,18 +163,19 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { Monitor, Bell, CircleCheck, CircleClose } from '@element-plus/icons-vue'
+import { Monitor, Bell, CircleCheck, CircleClose, DataAnalysis, Warning } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useOpcuaStore } from './store/opcua'
 import NodeTree from './components/NodeTree.vue'
 import DataDashboard from './components/DataDashboard.vue'
+import QualityPanel from './components/QualityPanel.vue'
 import type { AlarmEvent } from './types'
 
 const store = useOpcuaStore()
 const updateTimer = ref<number | null>(null)
 
 const criticalCount = computed(() =>
-  store.alarms.filter(a => a.severity === 'Critical' && !a.acknowledged).length
+  store.alarms.filter((a: AlarmEvent) => a.severity === 'Critical' && !a.acknowledged).length
 )
 
 function toggleConnection() {
@@ -338,5 +397,109 @@ onUnmounted(() => {
 
 .alarm-badge {
   cursor: pointer;
+}
+
+.quality-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 24px;
+  background: rgba(30, 41, 59, 0.8);
+  border-bottom: 1px solid rgba(71, 85, 105, 0.5);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.quality-summary-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+}
+
+.quality-summary-item:hover {
+  background: rgba(71, 85, 105, 0.2);
+}
+
+.quality-summary-item.quality-bad-item.has-bad {
+  animation: pulse-bad-summary 2s infinite;
+}
+
+@keyframes pulse-bad-summary {
+  0%, 100% {
+    background: rgba(239, 68, 68, 0.05);
+  }
+  50% {
+    background: rgba(239, 68, 68, 0.15);
+  }
+}
+
+.summary-icon {
+  font-size: 20px;
+}
+
+.summary-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.summary-dot.quality-good {
+  background: #67c23a;
+  box-shadow: 0 0 8px rgba(103, 194, 58, 0.5);
+}
+
+.summary-dot.quality-uncertain {
+  background: #e6a23c;
+  box-shadow: 0 0 8px rgba(230, 162, 60, 0.5);
+}
+
+.summary-dot.quality-bad {
+  background: #f56c6c;
+  box-shadow: 0 0 8px rgba(245, 108, 108, 0.5);
+}
+
+.summary-content {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.summary-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: bold;
+  font-family: 'Courier New', monospace;
+}
+
+.summary-percent {
+  font-size: 12px;
+  color: #64748b;
+  font-family: monospace;
+  margin-left: 4px;
+}
+
+.quality-summary-divider {
+  width: 1px;
+  height: 36px;
+  background: rgba(71, 85, 105, 0.5);
+}
+
+.panel-divider {
+  height: 1px;
+  background: rgba(71, 85, 105, 0.5);
+  margin: 0 12px;
+  flex-shrink: 0;
+}
+
+.quality-affected {
+  background: rgba(249, 115, 22, 0.05);
+  border: 1px solid rgba(249, 115, 22, 0.2);
 }
 </style>

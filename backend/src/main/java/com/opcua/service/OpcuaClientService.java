@@ -138,8 +138,15 @@ public class OpcuaClientService {
             } else {
                 node.setValue(Math.round((baseValue + variation) * 100.0) / 100.0);
             }
-            // 模拟质量码
-            node.setQuality(random.nextDouble() > 0.97 ? "Uncertain" : "Good");
+            // 模拟质量码 - 增加异常概率以便展示效果
+            double rand = random.nextDouble();
+            if (rand > 0.98) {
+                node.setQuality("Bad");
+            } else if (rand > 0.94) {
+                node.setQuality("Uncertain");
+            } else {
+                node.setQuality("Good");
+            }
         }
     }
 

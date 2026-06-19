@@ -7,6 +7,25 @@
       </el-tag>
     </div>
 
+    <!-- 质量统计栏 -->
+    <div class="quality-stats-bar">
+      <div class="quality-stat-item quality-good">
+        <span class="stat-dot"></span>
+        <span class="stat-label">正常</span>
+        <span class="stat-count">{{ store.goodQualityCount }}</span>
+      </div>
+      <div class="quality-stat-item quality-uncertain">
+        <span class="stat-dot"></span>
+        <span class="stat-label">不确定</span>
+        <span class="stat-count">{{ store.uncertainQualityCount }}</span>
+      </div>
+      <div class="quality-stat-item quality-bad">
+        <span class="stat-dot"></span>
+        <span class="stat-label">异常</span>
+        <span class="stat-count">{{ store.badQualityCount }}</span>
+      </div>
+    </div>
+
     <el-tree
       :data="store.nodeTree"
       :props="treeProps"
@@ -17,7 +36,10 @@
       class="dark-tree"
     >
       <template #default="{ node, data }">
-        <span class="custom-tree-node">
+        <span
+          class="custom-tree-node"
+          :class="getNodeQualityClass(data)"
+        >
           <el-icon v-if="data.type === 'Object'" class="text-yellow-400">
             <Folder />
           </el-icon>
@@ -25,11 +47,19 @@
             <DataLine />
           </el-icon>
           <span class="node-label">{{ data.name }}</span>
+          <el-badge
+            v-if="data.type === 'Object' && getAbnormalCount(data.id) > 0"
+            :value="getAbnormalCount(data.id)"
+            :type="getAggregatedQuality(data.id) === 'Bad' ? 'danger' : 'warning'"
+            class="ml-1"
+            :max="99"
+          />
           <el-tag
             v-if="data.type === 'Variable' && data.quality"
             :type="data.quality === 'Good' ? 'success' : data.quality === 'Bad' ? 'danger' : 'warning'"
             size="small"
             class="ml-2"
+            effect="dark"
           >
             {{ data.quality }}
           </el-tag>
@@ -131,6 +161,26 @@ function handleReadValue() {
   if (!store.selectedNode) return
   ElMessage.success(`${store.selectedNode.name} = ${store.selectedNode.value} ${store.selectedNode.unit || ''}`)
 }
+
+function getNodeQualityClass(data: OPCUANode): string {
+  if (data.type === 'Variable') {
+    if (data.quality === 'Bad') return 'node-quality-bad'
+    if (data.quality === 'Uncertain') return 'node-quality-uncertain'
+    return 'node-quality-good'
+  }
+  const aggregatedQuality = store.getNodeAggregatedQuality(data.id)
+  if (aggregatedQuality === 'Bad') return 'node-quality-bad'
+  if (aggregatedQuality === 'Uncertain') return 'node-quality-uncertain'
+  return ''
+}
+
+function getAbnormalCount(nodeId: string): number {
+  return store.getNodeAbnormalCount(nodeId)
+}
+
+function getAggregatedQuality(nodeId: string): 'Good' | 'Bad' | 'Uncertain' | null {
+  return store.getNodeAggregatedQuality(nodeId)
+}
 </script>
 
 <style scoped>
@@ -147,6 +197,78 @@ function handleReadValue() {
   margin-bottom: 12px;
 }
 
+.quality-stats-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px;
+  background: rgba(30, 41, 59, 0.6);
+  border-radius: 6px;
+  border: 1px solid rgba(71, 85, 105, 0.3);
+}
+
+.quality-stat-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.quality-stat-item.quality-good {
+  background: rgba(103, 194, 58, 0.1);
+}
+
+.quality-stat-item.quality-uncertain {
+  background: rgba(230, 162, 60, 0.1);
+}
+
+.quality-stat-item.quality-bad {
+  background: rgba(245, 108, 108, 0.1);
+}
+
+.stat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.quality-good .stat-dot {
+  background: #67c23a;
+}
+
+.quality-uncertain .stat-dot {
+  background: #e6a23c;
+}
+
+.quality-bad .stat-dot {
+  background: #f56c6c;
+}
+
+.stat-label {
+  color: #94a3b8;
+}
+
+.stat-count {
+  font-weight: bold;
+  font-family: monospace;
+}
+
+.quality-good .stat-count {
+  color: #67c23a;
+}
+
+.quality-uncertain .stat-count {
+  color: #e6a23c;
+}
+
+.quality-bad .stat-count {
+  color: #f56c6c;
+}
+
 .custom-tree-node {
   display: flex;
   align-items: center;
@@ -154,6 +276,34 @@ function handleReadValue() {
   font-size: 13px;
   flex: 1;
   overflow: hidden;
+  padding: 4px 6px;
+  border-radius: 4px;
+  margin: 2px 0;
+  transition: all 0.2s ease;
+}
+
+.node-quality-good {
+  background: rgba(103, 194, 58, 0.05);
+}
+
+.node-quality-uncertain {
+  background: rgba(230, 162, 60, 0.1);
+  border-left: 3px solid #e6a23c;
+}
+
+.node-quality-bad {
+  background: rgba(245, 108, 108, 0.1);
+  border-left: 3px solid #f56c6c;
+  animation: pulse-bad 2s infinite;
+}
+
+@keyframes pulse-bad {
+  0%, 100% {
+    background: rgba(245, 108, 108, 0.1);
+  }
+  50% {
+    background: rgba(245, 108, 108, 0.2);
+  }
 }
 
 .node-label {
@@ -187,5 +337,12 @@ function handleReadValue() {
 
 :deep(.el-descriptions) {
   --el-descriptions-item-bordered-label-background: #1f2937;
+}
+
+:deep(.el-badge .el-badge__content) {
+  font-size: 10px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 4px;
 }
 </style>
